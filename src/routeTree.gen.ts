@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as StatsRouteImport } from './routes/stats'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as PracticeRouteImport } from './routes/practice'
 import { Route as ListsRouteImport } from './routes/lists'
 import { Route as FlashcardsRouteImport } from './routes/flashcards'
@@ -21,6 +22,11 @@ import { Route as CharacterCharRouteImport } from './routes/character.$char'
 const StatsRoute = StatsRouteImport.update({
   id: '/stats',
   path: '/stats',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PracticeRoute = PracticeRouteImport.update({
@@ -66,6 +72,7 @@ export interface FileRoutesByFullPath {
   '/flashcards': typeof FlashcardsRoute
   '/lists': typeof ListsRoute
   '/practice': typeof PracticeRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/stats': typeof StatsRoute
   '/character/$char': typeof CharacterCharRoute
 }
@@ -76,6 +83,7 @@ export interface FileRoutesByTo {
   '/flashcards': typeof FlashcardsRoute
   '/lists': typeof ListsRoute
   '/practice': typeof PracticeRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/stats': typeof StatsRoute
   '/character/$char': typeof CharacterCharRoute
 }
@@ -87,6 +95,7 @@ export interface FileRoutesById {
   '/flashcards': typeof FlashcardsRoute
   '/lists': typeof ListsRoute
   '/practice': typeof PracticeRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/stats': typeof StatsRoute
   '/character/$char': typeof CharacterCharRoute
 }
@@ -99,6 +108,7 @@ export interface FileRouteTypes {
     | '/flashcards'
     | '/lists'
     | '/practice'
+    | '/sitemap.xml'
     | '/stats'
     | '/character/$char'
   fileRoutesByTo: FileRoutesByTo
@@ -109,6 +119,7 @@ export interface FileRouteTypes {
     | '/flashcards'
     | '/lists'
     | '/practice'
+    | '/sitemap.xml'
     | '/stats'
     | '/character/$char'
   id:
@@ -119,6 +130,7 @@ export interface FileRouteTypes {
     | '/flashcards'
     | '/lists'
     | '/practice'
+    | '/sitemap.xml'
     | '/stats'
     | '/character/$char'
   fileRoutesById: FileRoutesById
@@ -130,6 +142,7 @@ export interface RootRouteChildren {
   FlashcardsRoute: typeof FlashcardsRoute
   ListsRoute: typeof ListsRoute
   PracticeRoute: typeof PracticeRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   StatsRoute: typeof StatsRoute
   CharacterCharRoute: typeof CharacterCharRoute
 }
@@ -141,6 +154,13 @@ declare module '@tanstack/react-router' {
       path: '/stats'
       fullPath: '/stats'
       preLoaderRoute: typeof StatsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/practice': {
@@ -202,9 +222,20 @@ const rootRouteChildren: RootRouteChildren = {
   FlashcardsRoute: FlashcardsRoute,
   ListsRoute: ListsRoute,
   PracticeRoute: PracticeRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   StatsRoute: StatsRoute,
   CharacterCharRoute: CharacterCharRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
