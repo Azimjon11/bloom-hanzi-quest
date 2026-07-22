@@ -1,0 +1,1 @@
+ALTER FUNCTION public.search_dictionary(TEXT, INT) SECURITY INVOKER;
