@@ -75,20 +75,24 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Yǔ — Learn Chinese, beautifully" },
+      { title: "Dashboard · Yǔ" },
       {
         name: "description",
         content:
-          "A calm, modern way to learn Mandarin. Dictionary, spaced-repetition flashcards, HSK lists, and practice — all in one place.",
+          "Your daily Mandarin learning progress at a glance.",
       },
       { name: "author", content: "Yǔ" },
-      { property: "og:title", content: "Yǔ — Learn Chinese, beautifully" },
+      { property: "og:title", content: "Dashboard · Yǔ" },
       {
         property: "og:description",
-        content: "Dictionary, flashcards, and practice for Mandarin learners.",
+        content: "Your daily Mandarin learning progress at a glance.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "Dashboard · Yǔ" },
+      { name: "twitter:description", content: "Your daily Mandarin learning progress at a glance." },
+      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/b1283ae5-8e3a-49f5-87ac-696235b77bc5/id-preview-b790ce20--6f1b8c72-f947-4bbb-913c-924e9438025b.lovable.app-1784670162617.png" },
+      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/b1283ae5-8e3a-49f5-87ac-696235b77bc5/id-preview-b790ce20--6f1b8c72-f947-4bbb-913c-924e9438025b.lovable.app-1784670162617.png" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },

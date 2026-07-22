@@ -12,7 +12,7 @@ export const Route = createFileRoute("/")({
       { title: "Dashboard · Yǔ" },
       { name: "description", content: "Your daily Mandarin learning progress at a glance." },
       { property: "og:title", content: "Dashboard · Yǔ" },
-      { property: "og:description", content: "Track your streak, reviews, and daily goal." },
+      { property: "og:description", content: "Your daily Mandarin learning progress at a glance." },
     ],
   }),
   component: Dashboard,
