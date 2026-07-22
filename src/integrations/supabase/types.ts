@@ -14,13 +14,91 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      dictionary_definitions: {
+        Row: {
+          definition: string
+          entry_id: number
+          id: number
+          position: number
+        }
+        Insert: {
+          definition: string
+          entry_id: number
+          id?: number
+          position?: number
+        }
+        Update: {
+          definition?: string
+          entry_id?: number
+          id?: number
+          position?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dictionary_definitions_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "dictionary_entries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dictionary_entries: {
+        Row: {
+          created_at: string
+          frequency: number | null
+          hsk: number | null
+          id: number
+          pinyin: string
+          pinyin_numeric: string
+          pinyin_search: string
+          simplified: string
+          traditional: string
+        }
+        Insert: {
+          created_at?: string
+          frequency?: number | null
+          hsk?: number | null
+          id?: number
+          pinyin: string
+          pinyin_numeric: string
+          pinyin_search: string
+          simplified: string
+          traditional: string
+        }
+        Update: {
+          created_at?: string
+          frequency?: number | null
+          hsk?: number | null
+          id?: number
+          pinyin?: string
+          pinyin_numeric?: string
+          pinyin_search?: string
+          simplified?: string
+          traditional?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      search_dictionary: {
+        Args: { max_results?: number; q: string }
+        Returns: {
+          definitions: string[]
+          hsk: number
+          id: number
+          pinyin: string
+          pinyin_search: string
+          rank: number
+          simplified: string
+          traditional: string
+        }[]
+      }
+      show_limit: { Args: never; Returns: number }
+      show_trgm: { Args: { "": string }; Returns: string[] }
     }
     Enums: {
       [_ in never]: never
