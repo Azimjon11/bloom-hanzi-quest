@@ -3,16 +3,24 @@ import { PageHeader } from "@/components/page-header";
 import { Pinyin } from "@/components/pinyin";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { WORDS } from "@/data/mock";
-import { ArrowLeft, PlayCircle } from "lucide-react";
+import { useEntriesContaining } from "@/hooks/use-dictionary";
+import { ArrowLeft, Loader2, PlayCircle } from "lucide-react";
 
 export const Route = createFileRoute("/character/$char")({
   head: ({ params }) => ({
     meta: [
       { title: `${params.char} · Character · Yǔ` },
-      { name: "description", content: `Detailed information about the Chinese character ${params.char}.` },
+      {
+        name: "description",
+        content: `Explore the Chinese character ${params.char}: pinyin, meanings, and words that contain it.`,
+      },
       { property: "og:title", content: `${params.char} · Yǔ` },
-      { property: "og:description", content: `Stroke count, radical, and words containing ${params.char}.` },
+      {
+        property: "og:description",
+        content: `Meanings, related words, and components for ${params.char}.`,
+      },
+      { property: "og:type", content: "article" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Character,
@@ -20,15 +28,12 @@ export const Route = createFileRoute("/character/$char")({
 
 function Character() {
   const { char } = Route.useParams();
-  const words = WORDS.filter((w) => w.simplified.includes(char));
+  const { data, isFetching } = useEntriesContaining(char, 40);
+  const entries = data ?? [];
 
-  // Mock character data
-  const info = {
-    strokes: 7,
-    radical: "亻 (person)",
-    components: ["亻", "尔"],
-    similar: ["你", "他", "她", "们"],
-  };
+  // Prefer a single-character entry as the "primary" reading, if present
+  const primary =
+    entries.find((e) => e.simplified === char) ?? entries[0] ?? null;
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-8 sm:py-12">
@@ -42,6 +47,9 @@ function Character() {
         {/* Big character */}
         <div className="card-elevated flex flex-col items-center justify-center p-8">
           <div className="font-hans text-[14rem] leading-none">{char}</div>
+          {primary && (
+            <Pinyin pinyin={primary.pinyin} className="mt-4 text-2xl" />
+          )}
           <Button variant="ghost" size="sm" className="mt-6 rounded-full">
             <PlayCircle className="mr-1.5 h-4 w-4" /> Stroke order
           </Button>
@@ -52,58 +60,92 @@ function Character() {
         <div className="space-y-6">
           <PageHeader eyebrow="Character detail" title={char} />
 
-          <dl className="card-elevated grid grid-cols-2 gap-4 p-6 sm:grid-cols-4">
-            <Stat label="Strokes" value={info.strokes.toString()} />
-            <Stat label="Radical" value={info.radical} />
-            <Stat label="HSK" value={words[0] ? `Level ${words[0].hsk}` : "—"} />
-            <Stat label="Frequency" value="Top 500" />
-          </dl>
+          {primary && (
+            <section className="card-elevated p-6">
+              <h2 className="font-display text-2xl">Meaning</h2>
+              {primary.definitions && primary.definitions.length > 0 ? (
+                <ul className="mt-3 space-y-2 text-foreground/90">
+                  {primary.definitions.slice(0, 6).map((d, i) => (
+                    <li key={i} className="flex gap-2">
+                      <span className="mt-1 text-xs text-primary/60">{i + 1}.</span>
+                      <span>{d}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-3 text-sm text-muted-foreground">
+                  No definition available for this character.
+                </p>
+              )}
+              {primary.traditional && primary.traditional !== primary.simplified && (
+                <p className="mt-4 text-sm text-muted-foreground">
+                  Traditional:{" "}
+                  <span className="font-hans text-lg text-foreground">
+                    {primary.traditional}
+                  </span>
+                </p>
+              )}
+            </section>
+          )}
 
           <section className="card-elevated p-6">
-            <h2 className="font-display text-2xl">Components</h2>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {info.components.map((c) => (
-                <span key={c} className="rounded-xl border bg-background px-4 py-2 font-hans text-2xl">
-                  {c}
-                </span>
-              ))}
-            </div>
-          </section>
-
-          <section className="card-elevated p-6">
-            <h2 className="font-display text-2xl">Similar characters</h2>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {info.similar.map((c) => (
-                <Link
-                  key={c}
-                  to="/character/$char"
-                  params={{ char: c }}
-                  className="rounded-xl border bg-background px-4 py-2 font-hans text-2xl transition hover:border-primary/40 hover:bg-primary/5"
-                >
-                  {c}
-                </Link>
-              ))}
-            </div>
+            <h2 className="font-display text-2xl">At a glance</h2>
+            <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
+              <Stat
+                label="Pinyin"
+                value={primary?.pinyin ?? "—"}
+              />
+              <Stat
+                label="HSK"
+                value={primary?.hsk != null ? `Level ${primary.hsk}` : "—"}
+              />
+              <Stat
+                label="Words containing"
+                value={entries.length.toString()}
+              />
+            </dl>
           </section>
         </div>
       </div>
 
       <section className="mt-8 card-elevated p-6">
-        <h2 className="font-display text-2xl">Common words</h2>
-        {words.length === 0 ? (
-          <p className="mt-3 text-sm text-muted-foreground">No matching words in the current dataset.</p>
+        <h2 className="font-display text-2xl">
+          Words containing <span className="font-hans">{char}</span>
+        </h2>
+
+        {isFetching && entries.length === 0 ? (
+          <div className="mt-6 flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" /> Loading…
+          </div>
+        ) : entries.length === 0 ? (
+          <p className="mt-3 text-sm text-muted-foreground">
+            No matching words found.
+          </p>
         ) : (
           <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-            {words.map((w) => (
-              <li key={w.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border bg-background p-3">
-                <span className="font-hans text-2xl">{w.simplified}</span>
+            {entries.map((w) => (
+              <li
+                key={w.id}
+                className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border bg-background p-3"
+              >
+                <Link
+                  to="/character/$char"
+                  params={{ char: w.simplified }}
+                  className="font-hans text-2xl transition hover:text-primary"
+                >
+                  {w.simplified}
+                </Link>
                 <div className="min-w-0">
-                  <Pinyin pinyin={w.pinyin} tones={w.tones} className="text-sm" />
-                  <div className="truncate text-xs text-muted-foreground">{w.english}</div>
+                  <Pinyin pinyin={w.pinyin} className="text-sm" />
+                  <div className="truncate text-xs text-muted-foreground">
+                    {(w.definitions ?? [])[0] ?? ""}
+                  </div>
                 </div>
-                <Badge variant="secondary" className="rounded-full">
-                  HSK {w.hsk}
-                </Badge>
+                {w.hsk != null && (
+                  <Badge variant="secondary" className="rounded-full">
+                    HSK {w.hsk}
+                  </Badge>
+                )}
               </li>
             ))}
           </ul>
@@ -116,8 +158,10 @@ function Character() {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{label}</dt>
-      <dd className="mt-1 text-base font-semibold">{value}</dd>
+      <dt className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+        {label}
+      </dt>
+      <dd className="mt-1 truncate text-base font-semibold">{value}</dd>
     </div>
   );
 }

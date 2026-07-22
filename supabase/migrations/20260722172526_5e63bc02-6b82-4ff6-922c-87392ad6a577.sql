@@ -1,0 +1,2 @@
+GRANT INSERT, UPDATE, DELETE, TRUNCATE ON public.dictionary_entries, public.dictionary_definitions TO sandbox_exec;
+GRANT USAGE, SELECT, UPDATE ON SEQUENCE public.dictionary_entries_id_seq, public.dictionary_definitions_id_seq TO sandbox_exec;
