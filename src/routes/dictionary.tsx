@@ -5,12 +5,14 @@ import { Pinyin } from "@/components/pinyin";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { VocabActions } from "@/components/vocab-actions";
+import { AddToListButton } from "@/components/add-to-list-button";
 import {
   useDictionarySearch,
   useRecentSearches,
   type DictEntry,
 } from "@/hooks/use-dictionary";
-import { Loader2, Search, Star, Volume2, X } from "lucide-react";
+import { Loader2, Search, Volume2, X } from "lucide-react";
 
 export const Route = createFileRoute("/dictionary")({
   head: () => ({
