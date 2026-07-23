@@ -5,7 +5,7 @@ import { Pinyin } from "@/components/pinyin";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/use-auth";
-import { useLists, useVocabulary, type LearningStatus, type VocabWithEntry } from "@/hooks/use-vocabulary";
+import { useLists, useVocabulary, type LearningStatus } from "@/hooks/use-vocabulary";
 import { CheckCircle2, Headphones, Keyboard, Loader2, Puzzle, ScanLine, Sparkles, Type } from "lucide-react";
 
 export const Route = createFileRoute("/practice")({
