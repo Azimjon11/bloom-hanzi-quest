@@ -79,6 +79,149 @@ export type Database = {
         }
         Relationships: []
       }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          display_name: string | null
+          id: string
+          updated_at: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          display_name?: string | null
+          id: string
+          updated_at?: string
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          display_name?: string | null
+          id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      user_list_words: {
+        Row: {
+          added_at: string
+          dictionary_entry_id: number
+          list_id: string
+        }
+        Insert: {
+          added_at?: string
+          dictionary_entry_id: number
+          list_id: string
+        }
+        Update: {
+          added_at?: string
+          dictionary_entry_id?: number
+          list_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_list_words_dictionary_entry_id_fkey"
+            columns: ["dictionary_entry_id"]
+            isOneToOne: false
+            referencedRelation: "dictionary_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_list_words_list_id_fkey"
+            columns: ["list_id"]
+            isOneToOne: false
+            referencedRelation: "user_lists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_lists: {
+        Row: {
+          color: string
+          created_at: string
+          description: string | null
+          icon: string
+          id: string
+          name: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          color?: string
+          created_at?: string
+          description?: string | null
+          icon?: string
+          id?: string
+          name: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          color?: string
+          created_at?: string
+          description?: string | null
+          icon?: string
+          id?: string
+          name?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_vocabulary: {
+        Row: {
+          created_at: string
+          dictionary_entry_id: number
+          ease_factor: number
+          id: string
+          interval_days: number
+          is_favorite: boolean
+          last_reviewed_at: string | null
+          learning_status: Database["public"]["Enums"]["learning_status"]
+          next_review: string
+          repetitions: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          dictionary_entry_id: number
+          ease_factor?: number
+          id?: string
+          interval_days?: number
+          is_favorite?: boolean
+          last_reviewed_at?: string | null
+          learning_status?: Database["public"]["Enums"]["learning_status"]
+          next_review?: string
+          repetitions?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          dictionary_entry_id?: number
+          ease_factor?: number
+          id?: string
+          interval_days?: number
+          is_favorite?: boolean
+          last_reviewed_at?: string | null
+          learning_status?: Database["public"]["Enums"]["learning_status"]
+          next_review?: string
+          repetitions?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_vocabulary_dictionary_entry_id_fkey"
+            columns: ["dictionary_entry_id"]
+            isOneToOne: false
+            referencedRelation: "dictionary_entries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -101,7 +244,7 @@ export type Database = {
       show_trgm: { Args: { "": string }; Returns: string[] }
     }
     Enums: {
-      [_ in never]: never
+      learning_status: "new" | "learning" | "reviewing" | "mastered"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -228,6 +371,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      learning_status: ["new", "learning", "reviewing", "mastered"],
+    },
   },
 } as const
