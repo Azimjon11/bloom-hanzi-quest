@@ -40,7 +40,6 @@ export const Route = createFileRoute("/dictionary")({
 
 function Dictionary() {
   const [q, setQ] = useState("");
-  const [favs, setFavs] = useState<Set<number>>(new Set());
   const { data, isFetching, error } = useDictionarySearch(q);
   const { recents, push, clear } = useRecentSearches();
 
