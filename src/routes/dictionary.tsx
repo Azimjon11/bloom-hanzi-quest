@@ -135,15 +135,7 @@ function Dictionary() {
   );
 }
 
-function EntryCard({
-  w,
-  fav,
-  onToggle,
-}: {
-  w: DictEntry;
-  fav: boolean;
-  onToggle: () => void;
-}) {
+function EntryCard({ w }: { w: DictEntry }) {
   const defs = w.definitions ?? [];
   const primary = defs[0] ?? "";
   const rest = defs.slice(1, 4);
@@ -188,21 +180,14 @@ function EntryCard({
             </ul>
           )}
         </div>
-        <div className="flex shrink-0 flex-col gap-2">
-          <Button variant="ghost" size="icon" className="rounded-full" aria-label="Play audio">
-            <Volume2 className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="rounded-full"
-            onClick={onToggle}
-            aria-label={fav ? "Remove from favorites" : "Add to favorites"}
-          >
-            <Star
-              className={`h-4 w-4 ${fav ? "fill-[color:var(--gold)] text-[color:var(--gold)]" : ""}`}
-            />
-          </Button>
+        <div className="flex shrink-0 flex-col items-end gap-2">
+          <div className="flex items-center gap-1">
+            <Button variant="ghost" size="icon" className="rounded-full" aria-label="Play audio">
+              <Volume2 className="h-4 w-4" />
+            </Button>
+            <AddToListButton entryId={w.id} />
+          </div>
+          <VocabActions entryId={w.id} />
         </div>
       </div>
     </li>
