@@ -126,19 +126,7 @@ function Dictionary() {
           )}
           <ul className="mt-3 grid gap-4">
             {results.map((w) => (
-              <EntryCard
-                key={w.id}
-                w={w}
-                fav={favs.has(w.id)}
-                onToggle={() =>
-                  setFavs((prev) => {
-                    const n = new Set(prev);
-                    if (n.has(w.id)) n.delete(w.id);
-                    else n.add(w.id);
-                    return n;
-                  })
-                }
-              />
+              <EntryCard key={w.id} w={w} />
             ))}
           </ul>
         </>
