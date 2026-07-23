@@ -3,7 +3,9 @@ import { PageHeader } from "@/components/page-header";
 import { Pinyin } from "@/components/pinyin";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { WORDS, generateHeatmap } from "@/data/mock";
+import { generateHeatmap } from "@/data/mock";
+import { useAuth } from "@/hooks/use-auth";
+import { useVocabStats, useVocabulary } from "@/hooks/use-vocabulary";
 import { Flame, Target, Layers, Clock, ArrowRight, Sparkles, BookOpen, Dumbbell } from "lucide-react";
 
 export const Route = createFileRoute("/")({
@@ -19,77 +21,91 @@ export const Route = createFileRoute("/")({
 });
 
 function Dashboard() {
+  const { user } = useAuth();
+  const { data: stats } = useVocabStats();
+  const { data: recent } = useVocabulary({ limit: 5 });
+
   const dailyGoal = 30;
-  const learned = 22;
-  const streak = 47;
-  const dueReviews = 18;
+  const learned = stats?.reviewing ?? 0;
+  const streak = 0;
+  const dueReviews = stats?.due ?? 0;
   const heatmap = generateHeatmap().slice(-49);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-12">
       <PageHeader
-        eyebrow="Wednesday · 早上好"
-        title="Ready for today's session?"
-        description="A few focused minutes today keeps the momentum going. You're doing great."
+        eyebrow="早上好"
+        title={user ? "Ready for today's session?" : "Welcome to Yǔ"}
+        description={user ? "A few focused minutes today keeps the momentum going." : "Sign in to start building your personal Mandarin vocabulary."}
         actions={
-          <Button asChild size="lg" className="rounded-full">
-            <Link to="/flashcards">
-              Start reviewing <ArrowRight className="ml-1 h-4 w-4" />
-            </Link>
-          </Button>
+          user ? (
+            <Button asChild size="lg" className="rounded-full">
+              <Link to="/flashcards">Start reviewing <ArrowRight className="ml-1 h-4 w-4" /></Link>
+            </Button>
+          ) : (
+            <Button asChild size="lg" className="rounded-full">
+              <Link to="/account">Get started <ArrowRight className="ml-1 h-4 w-4" /></Link>
+            </Button>
+          )
         }
       />
 
-      {/* Stat cards */}
       <section className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard icon={Flame} label="Study streak" value={`${streak}`} unit="days" tint="gold" />
-        <StatCard icon={Target} label="Words today" value={`${learned}`} unit={`/ ${dailyGoal}`}>
-          <Progress value={(learned / dailyGoal) * 100} className="mt-3 h-1.5" />
+        <StatCard icon={Target} label="Reviewed" value={`${learned}`} unit={`/ ${dailyGoal}`}>
+          <Progress value={Math.min(100, (learned / dailyGoal) * 100)} className="mt-3 h-1.5" />
         </StatCard>
         <StatCard icon={Layers} label="Reviews due" value={`${dueReviews}`} unit="cards" tint="jade" />
-        <StatCard icon={Clock} label="Time today" value="24" unit="min" />
+        <StatCard icon={Clock} label="Saved" value={`${stats?.total ?? 0}`} unit="words" />
       </section>
 
-      {/* Two-column */}
       <section className="mt-8 grid gap-6 lg:grid-cols-3">
-        {/* Quick actions */}
         <div className="card-elevated p-6 lg:col-span-2">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="font-display text-2xl">Continue where you left off</h2>
-              <p className="text-sm text-muted-foreground">HSK 3 · Chapter 4</p>
+              <h2 className="font-display text-2xl">Continue learning</h2>
+              <p className="text-sm text-muted-foreground">
+                {user ? `${stats?.learning ?? 0} learning · ${stats?.mastered ?? 0} mastered` : "Explore what Yǔ can do"}
+              </p>
             </div>
             <div className="hidden font-hans text-4xl text-primary/30 sm:block">继续</div>
           </div>
           <div className="mt-6 grid gap-3 sm:grid-cols-2">
             <ActionTile to="/flashcards" icon={Layers} title="Flashcards" hint={`${dueReviews} due now`} />
             <ActionTile to="/practice" icon={Dumbbell} title="Practice" hint="Quiz · Listen · Match" />
-            <ActionTile to="/dictionary" icon={BookOpen} title="Dictionary" hint="Look up any word" />
-            <ActionTile to="/lists" icon={Sparkles} title="Explore lists" hint="HSK 1-9 · Topics" />
+            <ActionTile to="/dictionary" icon={BookOpen} title="Dictionary" hint="Search 124k+ words" />
+            <ActionTile to="/lists" icon={Sparkles} title="My lists" hint="Organize your words" />
           </div>
         </div>
 
-        {/* Recent words */}
         <div className="card-elevated p-6">
-          <h2 className="font-display text-2xl">New today</h2>
+          <h2 className="font-display text-2xl">Recently added</h2>
           <ul className="mt-4 divide-y">
-            {WORDS.slice(0, 5).map((w) => (
-              <li key={w.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 py-3">
-                <span className="font-hans text-2xl">{w.simplified}</span>
+            {(recent ?? []).length === 0 && (
+              <li className="py-6 text-center text-sm text-muted-foreground">
+                {user ? "Add words from the dictionary to see them here." : "Sign in to save vocabulary."}
+              </li>
+            )}
+            {(recent ?? []).map((v) => (
+              <li key={v.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 py-3">
+                <Link to="/character/$char" params={{ char: v.entry.simplified }} className="font-hans text-2xl hover:text-primary">
+                  {v.entry.simplified}
+                </Link>
                 <div className="min-w-0">
-                  <Pinyin pinyin={w.pinyin} tones={w.tones} className="text-sm" />
-                  <div className="truncate text-xs text-muted-foreground">{w.english}</div>
+                  <Pinyin pinyin={v.entry.pinyin} className="text-sm" />
+                  <div className="truncate text-xs text-muted-foreground">{v.entry.definitions?.[0]}</div>
                 </div>
-                <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
-                  HSK {w.hsk}
-                </span>
+                {v.entry.hsk != null && (
+                  <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
+                    HSK {v.entry.hsk}
+                  </span>
+                )}
               </li>
             ))}
           </ul>
         </div>
       </section>
 
-      {/* Heatmap */}
       <section className="mt-8 card-elevated p-6">
         <div className="flex items-center justify-between">
           <div>
@@ -97,12 +113,10 @@ function Dashboard() {
             <p className="text-sm text-muted-foreground">Every square is a day of study.</p>
           </div>
           <Button variant="ghost" size="sm" asChild>
-            <Link to="/stats">
-              View statistics <ArrowRight className="ml-1 h-3.5 w-3.5" />
-            </Link>
+            <Link to="/stats">View statistics <ArrowRight className="ml-1 h-3.5 w-3.5" /></Link>
           </Button>
         </div>
-        <div className="mt-5 grid grid-cols-7 gap-1.5 sm:grid-cols-[repeat(7,minmax(0,1fr))]">
+        <div className="mt-5 grid grid-cols-7 gap-1.5">
           {heatmap.map((d) => (
             <div
               key={d.date}
@@ -110,15 +124,10 @@ function Dashboard() {
               className="aspect-square rounded-md"
               style={{
                 backgroundColor:
-                  d.count === 0
-                    ? "var(--muted)"
-                    : d.count === 1
-                      ? "color-mix(in oklab, var(--primary) 20%, transparent)"
-                      : d.count === 2
-                        ? "color-mix(in oklab, var(--primary) 45%, transparent)"
-                        : d.count === 3
-                          ? "color-mix(in oklab, var(--primary) 70%, transparent)"
-                          : "var(--primary)",
+                  d.count === 0 ? "var(--muted)" :
+                  d.count === 1 ? "color-mix(in oklab, var(--primary) 20%, transparent)" :
+                  d.count === 2 ? "color-mix(in oklab, var(--primary) 45%, transparent)" :
+                  d.count === 3 ? "color-mix(in oklab, var(--primary) 70%, transparent)" : "var(--primary)",
               }}
             />
           ))}
@@ -129,26 +138,16 @@ function Dashboard() {
 }
 
 function StatCard({
-  icon: Icon,
-  label,
-  value,
-  unit,
-  tint = "default",
-  children,
+  icon: Icon, label, value, unit, tint = "default", children,
 }: {
   icon: React.ComponentType<{ className?: string }>;
-  label: string;
-  value: string;
-  unit?: string;
+  label: string; value: string; unit?: string;
   tint?: "default" | "jade" | "gold";
   children?: React.ReactNode;
 }) {
   const bg =
-    tint === "gold"
-      ? "bg-[color-mix(in_oklab,var(--gold)_18%,var(--card))]"
-      : tint === "jade"
-        ? "bg-[color-mix(in_oklab,var(--jade)_12%,var(--card))]"
-        : "bg-card";
+    tint === "gold" ? "bg-[color-mix(in_oklab,var(--gold)_18%,var(--card))]" :
+    tint === "jade" ? "bg-[color-mix(in_oklab,var(--jade)_12%,var(--card))]" : "bg-card";
   return (
     <div className={`card-elevated ${bg} p-5`}>
       <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
@@ -164,22 +163,9 @@ function StatCard({
   );
 }
 
-function ActionTile({
-  to,
-  icon: Icon,
-  title,
-  hint,
-}: {
-  to: string;
-  icon: React.ComponentType<{ className?: string }>;
-  title: string;
-  hint: string;
-}) {
+function ActionTile({ to, icon: Icon, title, hint }: { to: string; icon: React.ComponentType<{ className?: string }>; title: string; hint: string; }) {
   return (
-    <Link
-      to={to}
-      className="group flex items-center gap-3 rounded-2xl border bg-background/60 p-4 transition hover:border-primary/40 hover:bg-primary/5"
-    >
+    <Link to={to} className="group flex items-center gap-3 rounded-2xl border bg-background/60 p-4 transition hover:border-primary/40 hover:bg-primary/5">
       <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
         <Icon className="h-5 w-5" />
       </div>

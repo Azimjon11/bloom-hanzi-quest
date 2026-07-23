@@ -5,12 +5,14 @@ import { Pinyin } from "@/components/pinyin";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { VocabActions } from "@/components/vocab-actions";
+import { AddToListButton } from "@/components/add-to-list-button";
 import {
   useDictionarySearch,
   useRecentSearches,
   type DictEntry,
 } from "@/hooks/use-dictionary";
-import { Loader2, Search, Star, Volume2, X } from "lucide-react";
+import { Loader2, Search, Volume2, X } from "lucide-react";
 
 export const Route = createFileRoute("/dictionary")({
   head: () => ({
@@ -38,7 +40,6 @@ export const Route = createFileRoute("/dictionary")({
 
 function Dictionary() {
   const [q, setQ] = useState("");
-  const [favs, setFavs] = useState<Set<number>>(new Set());
   const { data, isFetching, error } = useDictionarySearch(q);
   const { recents, push, clear } = useRecentSearches();
 
@@ -125,19 +126,7 @@ function Dictionary() {
           )}
           <ul className="mt-3 grid gap-4">
             {results.map((w) => (
-              <EntryCard
-                key={w.id}
-                w={w}
-                fav={favs.has(w.id)}
-                onToggle={() =>
-                  setFavs((prev) => {
-                    const n = new Set(prev);
-                    if (n.has(w.id)) n.delete(w.id);
-                    else n.add(w.id);
-                    return n;
-                  })
-                }
-              />
+              <EntryCard key={w.id} w={w} />
             ))}
           </ul>
         </>
@@ -146,15 +135,7 @@ function Dictionary() {
   );
 }
 
-function EntryCard({
-  w,
-  fav,
-  onToggle,
-}: {
-  w: DictEntry;
-  fav: boolean;
-  onToggle: () => void;
-}) {
+function EntryCard({ w }: { w: DictEntry }) {
   const defs = w.definitions ?? [];
   const primary = defs[0] ?? "";
   const rest = defs.slice(1, 4);
@@ -199,21 +180,14 @@ function EntryCard({
             </ul>
           )}
         </div>
-        <div className="flex shrink-0 flex-col gap-2">
-          <Button variant="ghost" size="icon" className="rounded-full" aria-label="Play audio">
-            <Volume2 className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="rounded-full"
-            onClick={onToggle}
-            aria-label={fav ? "Remove from favorites" : "Add to favorites"}
-          >
-            <Star
-              className={`h-4 w-4 ${fav ? "fill-[color:var(--gold)] text-[color:var(--gold)]" : ""}`}
-            />
-          </Button>
+        <div className="flex shrink-0 flex-col items-end gap-2">
+          <div className="flex items-center gap-1">
+            <Button variant="ghost" size="icon" className="rounded-full" aria-label="Play audio">
+              <Volume2 className="h-4 w-4" />
+            </Button>
+            <AddToListButton entryId={w.id} />
+          </div>
+          <VocabActions entryId={w.id} />
         </div>
       </div>
     </li>
