@@ -1,10 +1,15 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
+import { useVocabStats } from "@/hooks/use-vocabulary";
+import { toast } from "sonner";
+import { Loader2, LogOut } from "lucide-react";
 
 export const Route = createFileRoute("/account")({
   head: () => ({
@@ -19,117 +24,174 @@ export const Route = createFileRoute("/account")({
 });
 
 function Account() {
-  const [mode, setMode] = useState<"signin" | "register">("signin");
-  const [dark, setDark] = useState(false);
-  const [notifications, setNotifications] = useState(true);
-  const [goal, setGoal] = useState(30);
+  const { user, loading, signOut } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="grid min-h-[50vh] place-items-center">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-8 sm:py-12">
       <PageHeader eyebrow="Account" title="You" description="Sign in to sync progress across devices." />
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_1.1fr]">
-        {/* Auth card */}
-        <div className="card-elevated p-6">
-          <div className="mb-4 inline-flex rounded-full border bg-background p-1">
-            <button
-              onClick={() => setMode("signin")}
-              className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
-                mode === "signin" ? "bg-primary text-primary-foreground" : "text-muted-foreground"
-              }`}
-            >
-              Sign in
-            </button>
-            <button
-              onClick={() => setMode("register")}
-              className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
-                mode === "register" ? "bg-primary text-primary-foreground" : "text-muted-foreground"
-              }`}
-            >
-              Register
-            </button>
+        {user ? <SignedInPanel email={user.email ?? ""} onSignOut={signOut} /> : <AuthPanel />}
+        <PreferencesPanel />
+      </div>
+    </div>
+  );
+}
+
+function AuthPanel() {
+  const [mode, setMode] = useState<"signin" | "register">("signin");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      if (mode === "signin") {
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        toast.success("Welcome back");
+      } else {
+        const { error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            data: { display_name: name || undefined },
+            emailRedirectTo: window.location.origin,
+          },
+        });
+        if (error) throw error;
+        toast.success("Account created — you're signed in");
+      }
+    } catch (err: any) {
+      toast.error(err.message ?? "Something went wrong");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="card-elevated p-6">
+      <div className="mb-4 inline-flex rounded-full border bg-background p-1">
+        {(["signin", "register"] as const).map((m) => (
+          <button
+            key={m}
+            onClick={() => setMode(m)}
+            className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
+              mode === m ? "bg-primary text-primary-foreground" : "text-muted-foreground"
+            }`}
+          >
+            {m === "signin" ? "Sign in" : "Register"}
+          </button>
+        ))}
+      </div>
+
+      <form className="space-y-3" onSubmit={submit}>
+        {mode === "register" && (
+          <div className="space-y-1.5">
+            <Label htmlFor="name">Name</Label>
+            <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="李云" className="rounded-xl bg-background" />
           </div>
-
-          <form className="space-y-3" onSubmit={(e) => e.preventDefault()}>
-            {mode === "register" && (
-              <div className="space-y-1.5">
-                <Label htmlFor="name">Name</Label>
-                <Input id="name" placeholder="李云" className="rounded-xl bg-background" />
-              </div>
-            )}
-            <div className="space-y-1.5">
-              <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" placeholder="you@example.com" className="rounded-xl bg-background" />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="pw">Password</Label>
-              <Input id="pw" type="password" placeholder="••••••••" className="rounded-xl bg-background" />
-            </div>
-            <Button className="w-full rounded-full" size="lg">
-              {mode === "signin" ? "Sign in" : "Create account"}
-            </Button>
-          </form>
-
-          <div className="my-4 flex items-center gap-3 text-xs uppercase tracking-wider text-muted-foreground">
-            <span className="h-px flex-1 bg-border" /> or <span className="h-px flex-1 bg-border" />
-          </div>
-
-          <Button variant="outline" className="w-full rounded-full">
-            <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24">
-              <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.4-1.6 4.1-5.5 4.1-3.3 0-6-2.7-6-6.2s2.7-6.2 6-6.2c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.9 3.3 14.7 2.3 12 2.3 6.6 2.3 2.3 6.6 2.3 12S6.6 21.7 12 21.7c6.9 0 11.5-4.9 11.5-11.7 0-.8-.1-1.4-.2-2H12z" />
-            </svg>
-            Continue with Google
-          </Button>
+        )}
+        <div className="space-y-1.5">
+          <Label htmlFor="email">Email</Label>
+          <Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="rounded-xl bg-background" />
         </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="pw">Password</Label>
+          <Input id="pw" type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className="rounded-xl bg-background" />
+        </div>
+        <Button type="submit" disabled={busy} className="w-full rounded-full" size="lg">
+          {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+          {mode === "signin" ? "Sign in" : "Create account"}
+        </Button>
+      </form>
+    </div>
+  );
+}
 
-        {/* Settings */}
-        <div className="space-y-4">
-          <div className="card-elevated p-6">
-            <h2 className="font-display text-2xl">Preferences</h2>
-            <div className="mt-4 space-y-4">
-              <Row label="Daily goal" hint={`${goal} words per day`}>
-                <input
-                  type="range"
-                  min={5}
-                  max={100}
-                  step={5}
-                  value={goal}
-                  onChange={(e) => setGoal(Number(e.target.value))}
-                  className="w-44 accent-[color:var(--primary)]"
-                />
-              </Row>
-              <Row label="Dark mode" hint="Easier on the eyes at night">
-                <Switch
-                  checked={dark}
-                  onCheckedChange={(v) => {
-                    setDark(v);
-                    if (typeof document !== "undefined") {
-                      document.documentElement.classList.toggle("dark", v);
-                    }
-                  }}
-                />
-              </Row>
-              <Row label="Daily reminders" hint="A gentle nudge at 8pm">
-                <Switch checked={notifications} onCheckedChange={setNotifications} />
-              </Row>
-              <Row label="Character set" hint="Simplified · Mainland">
-                <Button variant="outline" size="sm" className="rounded-full">
-                  Change
-                </Button>
-              </Row>
-            </div>
-          </div>
+function SignedInPanel({ email, onSignOut }: { email: string; onSignOut: () => void }) {
+  const { data: stats } = useVocabStats();
+  const navigate = useNavigate();
+  return (
+    <div className="card-elevated p-6">
+      <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+        Signed in
+      </div>
+      <div className="mt-1 truncate font-display text-2xl">{email}</div>
+      <div className="mt-6 grid grid-cols-2 gap-3">
+        <MiniStat label="Saved" value={stats?.total ?? 0} />
+        <MiniStat label="Learning" value={stats?.learning ?? 0} />
+        <MiniStat label="Reviewing" value={stats?.reviewing ?? 0} />
+        <MiniStat label="Mastered" value={stats?.mastered ?? 0} />
+      </div>
+      <div className="mt-6 flex flex-wrap gap-2">
+        <Button asChild variant="outline" size="sm" className="rounded-full">
+          <Link to="/lists">My lists</Link>
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="rounded-full"
+          onClick={async () => {
+            await onSignOut();
+            navigate({ to: "/account" });
+            toast.success("Signed out");
+          }}
+        >
+          <LogOut className="mr-1 h-3.5 w-3.5" /> Sign out
+        </Button>
+      </div>
+    </div>
+  );
+}
 
-          <div className="card-elevated p-6">
-            <h2 className="font-display text-2xl">Sync</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Sign in to keep flashcards, notes, and history synced across devices.
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Button variant="outline" className="rounded-full" size="sm">Export data</Button>
-              <Button variant="outline" className="rounded-full" size="sm">Reset progress</Button>
-            </div>
-          </div>
+function MiniStat({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-2xl border bg-background/60 p-4">
+      <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+        {label}
+      </div>
+      <div className="mt-1 font-display text-3xl">{value}</div>
+    </div>
+  );
+}
+
+function PreferencesPanel() {
+  const [dark, setDark] = useState(false);
+  const [notifications, setNotifications] = useState(true);
+  const [goal, setGoal] = useState(30);
+  return (
+    <div className="space-y-4">
+      <div className="card-elevated p-6">
+        <h2 className="font-display text-2xl">Preferences</h2>
+        <div className="mt-4 space-y-4">
+          <Row label="Daily goal" hint={`${goal} words per day`}>
+            <input
+              type="range" min={5} max={100} step={5} value={goal}
+              onChange={(e) => setGoal(Number(e.target.value))}
+              className="w-44 accent-[color:var(--primary)]"
+            />
+          </Row>
+          <Row label="Dark mode" hint="Easier on the eyes at night">
+            <Switch checked={dark} onCheckedChange={(v) => {
+              setDark(v);
+              if (typeof document !== "undefined") document.documentElement.classList.toggle("dark", v);
+            }} />
+          </Row>
+          <Row label="Daily reminders" hint="A gentle nudge at 8pm">
+            <Switch checked={notifications} onCheckedChange={setNotifications} />
+          </Row>
         </div>
       </div>
     </div>
