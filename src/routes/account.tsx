@@ -1,5 +1,16 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+
+function friendlyAuthError(err: any): string {
+  const code = err?.code ?? err?.error_code;
+  const msg = err?.message ?? "";
+  if (code === "invalid_credentials") return "That email and password don't match. Try again or register.";
+  if (code === "email_not_confirmed") return "Please confirm your email, then sign in.";
+  if (code === "weak_password" || /weak|pwned/i.test(msg)) return "That password is too common. Try a longer, unique one.";
+  if (code === "user_already_exists" || /already registered|already exists/i.test(msg)) return "An account with that email already exists. Try signing in.";
+  if (code === "over_email_send_rate_limit") return "Too many attempts — please wait a minute and try again.";
+  return msg || "Something went wrong. Please try again.";
+}
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
