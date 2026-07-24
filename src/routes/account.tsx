@@ -63,17 +63,25 @@ function AuthPanel() {
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
+  const [checkEmail, setCheckEmail] = useState(false);
+  const navigate = useNavigate();
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (busy) return;
+    if (password.length < 8) {
+      toast.error("Password must be at least 8 characters.");
+      return;
+    }
     setBusy(true);
     try {
       if (mode === "signin") {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
         toast.success("Welcome back");
+        navigate({ to: "/" });
       } else {
-        const { error } = await supabase.auth.signUp({
+        const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: {
@@ -82,13 +90,32 @@ function AuthPanel() {
           },
         });
         if (error) throw error;
-        toast.success("Account created — you're signed in");
+        if (data.session) {
+          toast.success("Account created");
+          navigate({ to: "/" });
+        } else {
+          setCheckEmail(true);
+        }
       }
     } catch (err: any) {
-      toast.error(err.message ?? "Something went wrong");
+      toast.error(friendlyAuthError(err));
     } finally {
       setBusy(false);
     }
+  }
+
+  if (checkEmail) {
+    return (
+      <div className="card-elevated p-6">
+        <div className="font-display text-2xl">Check your email</div>
+        <p className="mt-2 text-sm text-muted-foreground">
+          We sent a confirmation link to <span className="font-medium text-foreground">{email}</span>. Open it to activate your account, then sign in.
+        </p>
+        <Button variant="outline" className="mt-4 rounded-full" onClick={() => { setCheckEmail(false); setMode("signin"); }}>
+          Back to sign in
+        </Button>
+      </div>
+    );
   }
 
   return (
@@ -97,6 +124,7 @@ function AuthPanel() {
         {(["signin", "register"] as const).map((m) => (
           <button
             key={m}
+            type="button"
             onClick={() => setMode(m)}
             className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
               mode === m ? "bg-primary text-primary-foreground" : "text-muted-foreground"
@@ -120,7 +148,10 @@ function AuthPanel() {
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="pw">Password</Label>
-          <Input id="pw" type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className="rounded-xl bg-background" />
+          <Input id="pw" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className="rounded-xl bg-background" />
+          {mode === "register" && (
+            <p className="text-xs text-muted-foreground">At least 8 characters. Avoid common or breached passwords.</p>
+          )}
         </div>
         <Button type="submit" disabled={busy} className="w-full rounded-full" size="lg">
           {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
