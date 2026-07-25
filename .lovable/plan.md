@@ -1,21 +1,44 @@
-## Diagnosis
+## Add email verification with a one-time code (OTP) on sign up
 
-I tested sign-up/sign-in directly against the backend. Two things are blocking real users:
+Right now registration creates an account immediately (auto-confirm is on) and there's no way to prove the email is real. You want the classic flow: user enters email → we send a 6-digit code → they type it in → account is confirmed and signed in.
 
-1. **Email confirmation is required.** A new account is created but `signInWithPassword` immediately returns `Email not confirmed`, so the register flow appears to succeed and the very next sign-in fails — this is the "not working" the user is hitting.
-2. **Leaked-password (HIBP) check is on.** Common passwords like `password123` are rejected with `Password is known to be weak…`. Good for security, but the form doesn't hint at password rules, so users see a confusing toast.
+### Flow
 
-The client code itself (`account.tsx`, `useAuth`) is fine — the issue is auth settings + missing UX cues.
+```text
+Register form                Verify screen               Signed in
+------------                 -------------               ---------
+name + email + password  →   6-digit code input     →    redirect to /
+      │                          │
+      │  send OTP                │  verify OTP
+      ▼                          ▼
+Supabase Auth (email OTP)   Supabase Auth
+```
 
-## Fix
+### Changes
 
-1. **Enable auto-confirm email** via `supabase--configure_auth` (`auto_confirm_email: true`, keep HIBP on, signups on, no anonymous). New registrations then produce an active session immediately.
-2. **Improve the auth form UX** in `src/routes/account.tsx`:
-   - Require min 8 chars on password, add a helper line: "At least 8 characters. Avoid common passwords."
-   - After successful sign-up, if a session exists redirect to `/` (dashboard); if not, show a "check your email" state instead of a misleading success toast.
-   - Map common Supabase error codes (`invalid_credentials`, `weak_password`, `user_already_exists`, `email_not_confirmed`) to friendly messages.
-3. **No schema, backend, or design-system changes.**
+1. **Backend auth settings**
+   - Turn `auto_confirm_email` OFF so Supabase actually requires verification.
+   - Keep signups enabled, HIBP on.
 
-## Verification
+2. **`src/routes/account.tsx` — Register mode**
+   - On submit: call `supabase.auth.signUp({ email, password, options: { data: { display_name }, emailRedirectTo: window.location.origin } })`. With auto-confirm off, Supabase emails a 6-digit code (default OTP template).
+   - Switch the panel to a new **Verify step** instead of the current "check your email" screen.
 
-Run sign-up + immediate sign-in from the preview with a strong password and confirm a session is returned; run sign-in with a wrong password and confirm the friendly error appears.
+3. **New Verify step (same file, new sub-state)**
+   - Inputs: 6-digit code (single input, `inputMode="numeric"`, `maxLength={6}`).
+   - Submit: `supabase.auth.verifyOtp({ email, token: code, type: 'signup' })`. On success → toast + `navigate({ to: '/' })`.
+   - "Resend code" button: `supabase.auth.resend({ type: 'signup', email })` with a 30s cooldown to avoid rate limits.
+   - "Use a different email" link → back to the register form.
+   - Friendly error mapping for `otp_expired`, `invalid_otp`, `over_email_send_rate_limit`.
+
+4. **Sign-in mode**
+   - No change to the happy path. If sign-in returns `email_not_confirmed`, auto-switch the panel into the Verify step for that email and trigger `resend` so the user can finish confirmation.
+
+5. **Password validation**
+   - Keep min-8 client check; surface HIBP "weak_password" via the existing `friendlyAuthError`.
+
+### Notes
+
+- No new tables, no schema changes, no edge functions. Supabase's built-in email OTP handles sending; we only change the client flow.
+- We stay on the default Lovable auth email template (contains `{{ .Token }}`), so no email-template scaffolding is required. If you later want branded emails, that's a separate step.
+- Rate limits: Supabase caps auth emails per hour; if a test loop hits `over_email_send_rate_limit`, we can raise it via `configure_auth`.
