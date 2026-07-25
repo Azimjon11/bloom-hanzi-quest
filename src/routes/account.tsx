@@ -1,11 +1,14 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 function friendlyAuthError(err: any): string {
   const code = err?.code ?? err?.error_code;
   const msg = err?.message ?? "";
   if (code === "invalid_credentials") return "That email and password don't match. Try again or register.";
-  if (code === "email_not_confirmed") return "Please confirm your email, then sign in.";
+  if (code === "email_not_confirmed") return "Please verify your email with the code we sent.";
+  if (code === "otp_expired" || /expired/i.test(msg)) return "That code has expired. Request a new one.";
+  if (code === "otp_disabled") return "Email code verification isn't enabled. Contact support.";
+  if (/invalid.*(otp|token)/i.test(msg) || code === "invalid_otp") return "That code isn't right. Double-check and try again.";
   if (code === "weak_password" || /weak|pwned/i.test(msg)) return "That password is too common. Try a longer, unique one.";
   if (code === "user_already_exists" || /already registered|already exists/i.test(msg)) return "An account with that email already exists. Try signing in.";
   if (code === "over_email_send_rate_limit") return "Too many attempts — please wait a minute and try again.";
@@ -20,7 +23,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useVocabStats } from "@/hooks/use-vocabulary";
 import { toast } from "sonner";
-import { Loader2, LogOut } from "lucide-react";
+import { Loader2, LogOut, MailCheck } from "lucide-react";
 
 export const Route = createFileRoute("/account")({
   head: () => ({
@@ -57,13 +60,15 @@ function Account() {
   );
 }
 
+type Step = "form" | "verify";
+
 function AuthPanel() {
   const [mode, setMode] = useState<"signin" | "register">("signin");
+  const [step, setStep] = useState<Step>("form");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
-  const [checkEmail, setCheckEmail] = useState(false);
   const navigate = useNavigate();
 
   async function submit(e: React.FormEvent) {
@@ -77,7 +82,16 @@ function AuthPanel() {
     try {
       if (mode === "signin") {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
+        if (error) {
+          if (error.code === "email_not_confirmed" || /confirm/i.test(error.message)) {
+            // Resend and switch to verify step
+            await supabase.auth.resend({ type: "signup", email });
+            toast.message("Please verify your email", { description: "We sent you a fresh 6-digit code." });
+            setStep("verify");
+            return;
+          }
+          throw error;
+        }
         toast.success("Welcome back");
         navigate({ to: "/" });
       } else {
@@ -94,7 +108,8 @@ function AuthPanel() {
           toast.success("Account created");
           navigate({ to: "/" });
         } else {
-          setCheckEmail(true);
+          toast.message("Check your inbox", { description: "Enter the 6-digit code we sent to verify." });
+          setStep("verify");
         }
       }
     } catch (err: any) {
@@ -104,17 +119,14 @@ function AuthPanel() {
     }
   }
 
-  if (checkEmail) {
+  if (step === "verify") {
     return (
-      <div className="card-elevated p-6">
-        <div className="font-display text-2xl">Check your email</div>
-        <p className="mt-2 text-sm text-muted-foreground">
-          We sent a confirmation link to <span className="font-medium text-foreground">{email}</span>. Open it to activate your account, then sign in.
-        </p>
-        <Button variant="outline" className="mt-4 rounded-full" onClick={() => { setCheckEmail(false); setMode("signin"); }}>
-          Back to sign in
-        </Button>
-      </div>
+      <VerifyPanel
+        email={email}
+        password={password}
+        onBack={() => setStep("form")}
+        onVerified={() => navigate({ to: "/" })}
+      />
     );
   }
 
@@ -158,6 +170,125 @@ function AuthPanel() {
           {mode === "signin" ? "Sign in" : "Create account"}
         </Button>
       </form>
+    </div>
+  );
+}
+
+function VerifyPanel({
+  email,
+  password,
+  onBack,
+  onVerified,
+}: {
+  email: string;
+  password: string;
+  onBack: () => void;
+  onVerified: () => void;
+}) {
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [cooldown, setCooldown] = useState(30);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
+
+  async function verify(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    if (code.trim().length !== 6) {
+      toast.error("Enter the 6-digit code from your email.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.auth.verifyOtp({
+        email,
+        token: code.trim(),
+        type: "email",
+      });
+      if (error) throw error;
+      // If session didn't attach (rare), attempt password sign-in as fallback
+      if (!data.session && password) {
+        await supabase.auth.signInWithPassword({ email, password });
+      }
+      toast.success("Email verified");
+      onVerified();
+    } catch (err: any) {
+      toast.error(friendlyAuthError(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resend() {
+    if (cooldown > 0 || busy) return;
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.resend({ type: "signup", email });
+      if (error) throw error;
+      toast.success("New code sent");
+      setCooldown(30);
+    } catch (err: any) {
+      toast.error(friendlyAuthError(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="card-elevated p-6">
+      <div className="flex items-center gap-3">
+        <div className="grid h-10 w-10 place-items-center rounded-full bg-primary/10 text-primary">
+          <MailCheck className="h-5 w-5" />
+        </div>
+        <div>
+          <div className="font-display text-2xl leading-tight">Verify your email</div>
+          <div className="text-sm text-muted-foreground">
+            We sent a 6-digit code to <span className="font-medium text-foreground">{email}</span>
+          </div>
+        </div>
+      </div>
+
+      <form className="mt-6 space-y-3" onSubmit={verify}>
+        <div className="space-y-1.5">
+          <Label htmlFor="otp">Verification code</Label>
+          <Input
+            id="otp"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={6}
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+            placeholder="123456"
+            className="rounded-xl bg-background text-center text-lg tracking-[0.4em]"
+          />
+        </div>
+        <Button type="submit" disabled={busy || code.length !== 6} className="w-full rounded-full" size="lg">
+          {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+          Verify & continue
+        </Button>
+      </form>
+
+      <div className="mt-4 flex items-center justify-between text-sm">
+        <button
+          type="button"
+          onClick={onBack}
+          className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+        >
+          Use a different email
+        </button>
+        <button
+          type="button"
+          onClick={resend}
+          disabled={cooldown > 0 || busy}
+          className="font-medium text-primary disabled:text-muted-foreground"
+        >
+          {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend code"}
+        </button>
+      </div>
     </div>
   );
 }
